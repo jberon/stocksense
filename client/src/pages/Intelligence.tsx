@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { AccountMenu } from "@/components/AccountMenu";
 
 interface MarketBriefing {
   sentiment: "bullish" | "bearish" | "neutral" | "cautious";
@@ -430,6 +431,7 @@ export default function IntelligencePage() {
               </Button>
             </Link>
             <ThemeToggle />
+            <AccountMenu />
           </div>
         </div>
       </header>

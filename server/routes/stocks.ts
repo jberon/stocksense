@@ -2,6 +2,7 @@ import { Router } from "express";
 import { searchStocks, getStockQuote, getStockNews, getStockHistory, getEarningsData, getDividendData, calculateSMA, calculateEMA, calculateRSI, getPeerComparison, getTrendingRecommendations, type TimeRange } from "../services/stockData";
 import { generateStockAnalysis } from "../services/aiAnalysis";
 import { storage } from "../storage";
+import { currentUserId } from "../auth";
 import { analyzeRequestSchema } from "@shared/schema";
 
 const stockAnalysisLimiter = new Map<string, number>();
@@ -176,7 +177,7 @@ export function registerStockRoutes(): Router {
       const analysis = await generateStockAnalysis(quote, news);
 
       try {
-        await storage.saveAnalysis(
+        await storage.saveAnalysis(currentUserId(req), 
           symbol,
           quote.companyName,
           analysis,

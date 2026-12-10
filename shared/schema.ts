@@ -1,11 +1,23 @@
 import { z } from "zod";
-import { pgTable, serial, text, real, timestamp, boolean, varchar, index } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, real, timestamp, boolean, varchar, index, integer } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
 // ========== Drizzle DB Tables ==========
 
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  username: varchar("username", { length: 50 }).notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+// Owner column for every per-user table. Nullable only so rows created before
+// accounts existed can be claimed by the first account (see server/auth.ts).
+const ownerId = () => integer("user_id").references(() => users.id, { onDelete: "cascade" });
+
 export const stockPositions = pgTable("stock_positions", {
   id: serial("id").primaryKey(),
+  userId: ownerId(),
   ticker: varchar("ticker", { length: 10 }).notNull(),
   companyName: text("company_name").notNull(),
   shares: real("shares").notNull(),
@@ -15,10 +27,12 @@ export const stockPositions = pgTable("stock_positions", {
   addedAt: timestamp("added_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 }, (table) => [
   index("stock_positions_ticker_idx").on(table.ticker),
+  index("stock_positions_user_idx").on(table.userId),
 ]);
 
 export const investorProfile = pgTable("investor_profile", {
   id: serial("id").primaryKey(),
+  userId: ownerId(),
   riskTolerance: varchar("risk_tolerance", { length: 20 }).notNull().default("moderate"),
   investmentHorizon: varchar("investment_horizon", { length: 20 }).notNull().default("medium"),
   ageBracket: varchar("age_bracket", { length: 20 }).notNull().default("29"),
@@ -29,15 +43,18 @@ export const investorProfile = pgTable("investor_profile", {
 
 export const watchlistItems = pgTable("watchlist_items", {
   id: serial("id").primaryKey(),
+  userId: ownerId(),
   ticker: varchar("ticker", { length: 10 }).notNull(),
   companyName: text("company_name").notNull(),
   addedAt: timestamp("added_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 }, (table) => [
   index("watchlist_items_ticker_idx").on(table.ticker),
+  index("watchlist_items_user_idx").on(table.userId),
 ]);
 
 export const priceAlerts = pgTable("price_alerts", {
   id: serial("id").primaryKey(),
+  userId: ownerId(),
   ticker: varchar("ticker", { length: 10 }).notNull(),
   companyName: text("company_name").notNull(),
   targetPrice: real("target_price").notNull(),
@@ -47,17 +64,20 @@ export const priceAlerts = pgTable("price_alerts", {
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 }, (table) => [
   index("price_alerts_ticker_idx").on(table.ticker),
+  index("price_alerts_user_idx").on(table.userId),
   index("price_alerts_triggered_idx").on(table.triggered),
 ]);
 
 export const portfolioAnalysisCache = pgTable("portfolio_analysis_cache", {
   id: serial("id").primaryKey(),
+  userId: ownerId(),
   analysisData: text("analysis_data").notNull(),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 
 export const portfolioSnapshots = pgTable("portfolio_snapshots", {
   id: serial("id").primaryKey(),
+  userId: ownerId(),
   totalValue: real("total_value").notNull(),
   totalCostBasis: real("total_cost_basis").notNull(),
   totalGain: real("total_gain").notNull(),
@@ -67,10 +87,12 @@ export const portfolioSnapshots = pgTable("portfolio_snapshots", {
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 }, (table) => [
   index("portfolio_snapshots_date_idx").on(table.snapshotDate),
+  index("portfolio_snapshots_user_idx").on(table.userId),
 ]);
 
 export const analysisHistory = pgTable("analysis_history", {
   id: serial("id").primaryKey(),
+  userId: ownerId(),
   ticker: varchar("ticker", { length: 10 }).notNull(),
   companyName: text("company_name").notNull(),
   recommendation: varchar("recommendation", { length: 20 }).notNull(),
@@ -86,10 +108,12 @@ export const analysisHistory = pgTable("analysis_history", {
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 }, (table) => [
   index("analysis_history_ticker_idx").on(table.ticker),
+  index("analysis_history_user_idx").on(table.userId),
 ]);
 
 export const budgetEntries = pgTable("budget_entries", {
   id: serial("id").primaryKey(),
+  userId: ownerId(),
   name: text("name").notNull(),
   amount: real("amount").notNull(),
   type: varchar("type", { length: 10 }).notNull(),
@@ -98,6 +122,7 @@ export const budgetEntries = pgTable("budget_entries", {
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 }, (table) => [
   index("budget_entries_type_idx").on(table.type),
+  index("budget_entries_user_idx").on(table.userId),
 ]);
 
 // ========== Zod Schemas ==========
@@ -355,3 +380,18 @@ export const dividendDataSchema = z.object({
 });
 
 export type DividendData = z.infer<typeof dividendDataSchema>;
+
+// ========== Auth ==========
+
+export const credentialsSchema = z.object({
+  username: z.string().trim().toLowerCase().min(3, "Username must be at least 3 characters").max(50).regex(/^[a-z0-9_.-]+$/, "Use letters, numbers, dots, dashes, or underscores"),
+  password: z.string().min(8, "Password must be at least 8 characters").max(200),
+});
+export type Credentials = z.infer<typeof credentialsSchema>;
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: z.string().min(8, "Password must be at least 8 characters").max(200),
+});
+
+export type PublicUser = { id: number; username: string };

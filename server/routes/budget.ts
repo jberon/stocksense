@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { storage } from "../storage";
+import { currentUserId } from "../auth";
 import { insertBudgetEntrySchema } from "@shared/schema";
 
 function toMonthly(amount: number, frequency: string): number {
@@ -14,9 +15,9 @@ function toMonthly(amount: number, frequency: string): number {
 export function registerBudgetRoutes() {
   const router = Router();
 
-  router.get("/api/budget", async (_req, res) => {
+  router.get("/api/budget", async (req, res) => {
     try {
-      const entries = await storage.getBudgetEntries();
+      const entries = await storage.getBudgetEntries(currentUserId(req));
       res.json(entries);
     } catch (error) {
       console.error("Get budget entries error:", error);
@@ -30,7 +31,7 @@ export function registerBudgetRoutes() {
       if (!parseResult.success) {
         return res.status(400).json({ error: "Invalid request", details: parseResult.error.issues });
       }
-      const entry = await storage.addBudgetEntry(parseResult.data);
+      const entry = await storage.addBudgetEntry(currentUserId(req), parseResult.data);
       res.json(entry);
     } catch (error) {
       console.error("Add budget entry error:", error);
@@ -47,7 +48,7 @@ export function registerBudgetRoutes() {
       if (!partial.success) {
         return res.status(400).json({ error: "Invalid request", details: partial.error.issues });
       }
-      const updated = await storage.updateBudgetEntry(id, partial.data);
+      const updated = await storage.updateBudgetEntry(currentUserId(req), id, partial.data);
       if (!updated) return res.status(404).json({ error: "Entry not found" });
       res.json(updated);
     } catch (error) {
@@ -60,7 +61,7 @@ export function registerBudgetRoutes() {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) return res.status(400).json({ error: "Invalid ID" });
-      await storage.deleteBudgetEntry(id);
+      await storage.deleteBudgetEntry(currentUserId(req), id);
       res.json({ success: true });
     } catch (error) {
       console.error("Delete budget entry error:", error);
@@ -68,10 +69,10 @@ export function registerBudgetRoutes() {
     }
   });
 
-  router.get("/api/budget/summary", async (_req, res) => {
+  router.get("/api/budget/summary", async (req, res) => {
     try {
-      const entries = await storage.getBudgetEntries();
-      const positions = await storage.getPositions();
+      const entries = await storage.getBudgetEntries(currentUserId(req));
+      const positions = await storage.getPositions(currentUserId(req));
 
       let monthlyIncome = 0;
       let monthlyExpenses = 0;

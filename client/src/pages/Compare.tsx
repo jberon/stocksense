@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { AccountMenu } from "@/components/AccountMenu";
 import { StockSearch } from "@/components/StockSearch";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import {
@@ -110,6 +111,7 @@ export default function Compare() {
               </Button>
             </Link>
             <ThemeToggle />
+            <AccountMenu />
           </div>
         </div>
       </header>

@@ -1,7 +1,7 @@
 import type { StockPosition, InsertStockPosition, WatchlistItem, InsertWatchlistItem, PriceAlert, InsertPriceAlert, AnalysisHistoryEntry, AIAnalysis, InvestorProfile, InsertInvestorProfile, BudgetEntry, InsertBudgetEntry } from "@shared/schema";
-import { stockPositions, watchlistItems, priceAlerts, analysisHistory, investorProfile, portfolioAnalysisCache, portfolioSnapshots, budgetEntries } from "@shared/schema";
+import { users, stockPositions, watchlistItems, priceAlerts, analysisHistory, investorProfile, portfolioAnalysisCache, portfolioSnapshots, budgetEntries } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, sql } from "drizzle-orm";
+import { eq, desc, and, isNull } from "drizzle-orm";
 
 function safeJsonParse<T>(raw: string, fallback: T): T {
   try {
@@ -11,46 +11,83 @@ function safeJsonParse<T>(raw: string, fallback: T): T {
   }
 }
 
+type DbUser = typeof users.$inferSelect;
+
+// Every per-user method takes the signed-in user's id first and only touches that user's rows.
 export interface IStorage {
-  getPositions(): Promise<StockPosition[]>;
-  getPosition(id: string): Promise<StockPosition | undefined>;
-  addPosition(position: InsertStockPosition & { currentPrice: number }): Promise<StockPosition>;
-  updatePosition(id: string, updates: Partial<StockPosition>): Promise<StockPosition | undefined>;
-  removePosition(id: string): Promise<void>;
+  getUserByUsername(username: string): Promise<DbUser | undefined>;
+  getUser(id: number): Promise<DbUser | undefined>;
+  createUser(username: string, passwordHash: string): Promise<DbUser>;
+  updateUserPassword(id: number, passwordHash: string): Promise<void>;
+  claimUnownedData(userId: number): Promise<void>;
 
-  getWatchlist(): Promise<WatchlistItem[]>;
-  addToWatchlist(item: InsertWatchlistItem): Promise<WatchlistItem>;
-  removeFromWatchlist(id: number): Promise<void>;
-  isInWatchlist(ticker: string): Promise<boolean>;
+  getPositions(userId: number): Promise<StockPosition[]>;
+  getPosition(userId: number, id: string): Promise<StockPosition | undefined>;
+  addPosition(userId: number, position: InsertStockPosition & { currentPrice: number }): Promise<StockPosition>;
+  updatePosition(userId: number, id: string, updates: Partial<StockPosition>): Promise<StockPosition | undefined>;
+  removePosition(userId: number, id: string): Promise<void>;
 
-  getAlerts(): Promise<PriceAlert[]>;
-  getActiveAlerts(): Promise<PriceAlert[]>;
-  addAlert(alert: InsertPriceAlert): Promise<PriceAlert>;
-  removeAlert(id: number): Promise<void>;
+  getWatchlist(userId: number): Promise<WatchlistItem[]>;
+  addToWatchlist(userId: number, item: InsertWatchlistItem): Promise<WatchlistItem>;
+  removeFromWatchlist(userId: number, id: number): Promise<void>;
+  isInWatchlist(userId: number, ticker: string): Promise<boolean>;
+
+  getAlerts(userId: number): Promise<PriceAlert[]>;
+  getAllActiveAlerts(): Promise<PriceAlert[]>;
+  addAlert(userId: number, alert: InsertPriceAlert): Promise<PriceAlert>;
+  removeAlert(userId: number, id: number): Promise<void>;
   triggerAlert(id: number): Promise<void>;
-  getTriggeredAlerts(): Promise<PriceAlert[]>;
-  clearTriggeredAlerts(): Promise<void>;
+  getTriggeredAlerts(userId: number): Promise<PriceAlert[]>;
+  clearTriggeredAlerts(userId: number): Promise<void>;
 
-  saveAnalysis(ticker: string, companyName: string, analysis: AIAnalysis, priceAtAnalysis: number | null): Promise<AnalysisHistoryEntry>;
-  getAnalysisHistory(ticker: string): Promise<AnalysisHistoryEntry[]>;
-  getAllAnalysisHistory(): Promise<AnalysisHistoryEntry[]>;
+  saveAnalysis(userId: number, ticker: string, companyName: string, analysis: AIAnalysis, priceAtAnalysis: number | null): Promise<AnalysisHistoryEntry>;
+  getAnalysisHistory(userId: number, ticker: string): Promise<AnalysisHistoryEntry[]>;
+  getAllAnalysisHistory(userId: number): Promise<AnalysisHistoryEntry[]>;
 
-  getInvestorProfile(): Promise<InvestorProfile | null>;
-  upsertInvestorProfile(profile: InsertInvestorProfile): Promise<InvestorProfile>;
+  getInvestorProfile(userId: number): Promise<InvestorProfile | null>;
+  upsertInvestorProfile(userId: number, profile: InsertInvestorProfile): Promise<InvestorProfile>;
 
-  getCachedPortfolioAnalysis(maxAgeMinutes?: number): Promise<any | null>;
-  saveCachedPortfolioAnalysis(data: any): Promise<void>;
+  getCachedPortfolioAnalysis(userId: number, maxAgeMinutes?: number): Promise<any | null>;
+  saveCachedPortfolioAnalysis(userId: number, data: any): Promise<void>;
 
-  savePortfolioSnapshot(snapshot: { totalValue: number; totalCostBasis: number; totalGain: number; positionCount: number; positionsData: string; snapshotDate: string }): Promise<void>;
-  getPortfolioSnapshots(limit?: number): Promise<any[]>;
+  savePortfolioSnapshot(userId: number, snapshot: { totalValue: number; totalCostBasis: number; totalGain: number; positionCount: number; positionsData: string; snapshotDate: string }): Promise<void>;
+  getPortfolioSnapshots(userId: number, limit?: number): Promise<any[]>;
 
-  getBudgetEntries(): Promise<BudgetEntry[]>;
-  addBudgetEntry(entry: InsertBudgetEntry): Promise<BudgetEntry>;
-  updateBudgetEntry(id: number, entry: Partial<InsertBudgetEntry>): Promise<BudgetEntry | undefined>;
-  deleteBudgetEntry(id: number): Promise<void>;
+  getBudgetEntries(userId: number): Promise<BudgetEntry[]>;
+  addBudgetEntry(userId: number, entry: InsertBudgetEntry): Promise<BudgetEntry>;
+  updateBudgetEntry(userId: number, id: number, entry: Partial<InsertBudgetEntry>): Promise<BudgetEntry | undefined>;
+  deleteBudgetEntry(userId: number, id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
+  async getUserByUsername(username: string): Promise<DbUser | undefined> {
+    const [row] = await db.select().from(users).where(eq(users.username, username.toLowerCase()));
+    return row;
+  }
+
+  async getUser(id: number): Promise<DbUser | undefined> {
+    const [row] = await db.select().from(users).where(eq(users.id, id));
+    return row;
+  }
+
+  async createUser(username: string, passwordHash: string): Promise<DbUser> {
+    const [row] = await db.insert(users).values({ username: username.toLowerCase(), passwordHash }).returning();
+    return row;
+  }
+
+  async updateUserPassword(id: number, passwordHash: string): Promise<void> {
+    await db.update(users).set({ passwordHash }).where(eq(users.id, id));
+  }
+
+  // Assigns rows created before accounts existed to the given user.
+  async claimUnownedData(userId: number): Promise<void> {
+    await db.transaction(async (tx) => {
+      for (const table of [stockPositions, investorProfile, watchlistItems, priceAlerts, portfolioAnalysisCache, portfolioSnapshots, analysisHistory, budgetEntries]) {
+        await tx.update(table).set({ userId }).where(isNull(table.userId));
+      }
+    });
+  }
+
   private mapPosition(r: any): StockPosition {
     return {
       id: r.id.toString(),
@@ -64,19 +101,20 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getPositions(): Promise<StockPosition[]> {
-    const rows = await db.select().from(stockPositions).orderBy(desc(stockPositions.addedAt));
+  async getPositions(userId: number): Promise<StockPosition[]> {
+    const rows = await db.select().from(stockPositions).where(eq(stockPositions.userId, userId)).orderBy(desc(stockPositions.addedAt));
     return rows.map(r => this.mapPosition(r));
   }
 
-  async getPosition(id: string): Promise<StockPosition | undefined> {
-    const rows = await db.select().from(stockPositions).where(eq(stockPositions.id, parseInt(id)));
+  async getPosition(userId: number, id: string): Promise<StockPosition | undefined> {
+    const rows = await db.select().from(stockPositions).where(and(eq(stockPositions.userId, userId), eq(stockPositions.id, parseInt(id))));
     if (rows.length === 0) return undefined;
     return this.mapPosition(rows[0]);
   }
 
-  async addPosition(position: InsertStockPosition & { currentPrice: number }): Promise<StockPosition> {
+  async addPosition(userId: number, position: InsertStockPosition & { currentPrice: number }): Promise<StockPosition> {
     const [row] = await db.insert(stockPositions).values({
+      userId,
       ticker: position.ticker.toUpperCase(),
       companyName: position.companyName,
       shares: position.shares,
@@ -87,7 +125,7 @@ export class DatabaseStorage implements IStorage {
     return this.mapPosition(row);
   }
 
-  async updatePosition(id: string, updates: Partial<StockPosition>): Promise<StockPosition | undefined> {
+  async updatePosition(userId: number, id: string, updates: Partial<StockPosition>): Promise<StockPosition | undefined> {
     const updateData: any = {};
     if (updates.shares !== undefined) updateData.shares = updates.shares;
     if (updates.purchasePrice !== undefined) updateData.purchasePrice = updates.purchasePrice;
@@ -96,18 +134,18 @@ export class DatabaseStorage implements IStorage {
 
     const [row] = await db.update(stockPositions)
       .set(updateData)
-      .where(eq(stockPositions.id, parseInt(id)))
+      .where(and(eq(stockPositions.userId, userId), eq(stockPositions.id, parseInt(id))))
       .returning();
     if (!row) return undefined;
     return this.mapPosition(row);
   }
 
-  async removePosition(id: string): Promise<void> {
-    await db.delete(stockPositions).where(eq(stockPositions.id, parseInt(id)));
+  async removePosition(userId: number, id: string): Promise<void> {
+    await db.delete(stockPositions).where(and(eq(stockPositions.userId, userId), eq(stockPositions.id, parseInt(id))));
   }
 
-  async getWatchlist(): Promise<WatchlistItem[]> {
-    const rows = await db.select().from(watchlistItems).orderBy(desc(watchlistItems.addedAt));
+  async getWatchlist(userId: number): Promise<WatchlistItem[]> {
+    const rows = await db.select().from(watchlistItems).where(eq(watchlistItems.userId, userId)).orderBy(desc(watchlistItems.addedAt));
     return rows.map(r => ({
       id: r.id,
       ticker: r.ticker,
@@ -116,8 +154,9 @@ export class DatabaseStorage implements IStorage {
     }));
   }
 
-  async addToWatchlist(item: InsertWatchlistItem): Promise<WatchlistItem> {
+  async addToWatchlist(userId: number, item: InsertWatchlistItem): Promise<WatchlistItem> {
     const [row] = await db.insert(watchlistItems).values({
+      userId,
       ticker: item.ticker.toUpperCase(),
       companyName: item.companyName,
     }).returning();
@@ -129,17 +168,17 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async removeFromWatchlist(id: number): Promise<void> {
-    await db.delete(watchlistItems).where(eq(watchlistItems.id, id));
+  async removeFromWatchlist(userId: number, id: number): Promise<void> {
+    await db.delete(watchlistItems).where(and(eq(watchlistItems.userId, userId), eq(watchlistItems.id, id)));
   }
 
-  async isInWatchlist(ticker: string): Promise<boolean> {
-    const rows = await db.select().from(watchlistItems).where(eq(watchlistItems.ticker, ticker.toUpperCase()));
+  async isInWatchlist(userId: number, ticker: string): Promise<boolean> {
+    const rows = await db.select().from(watchlistItems).where(and(eq(watchlistItems.userId, userId), eq(watchlistItems.ticker, ticker.toUpperCase())));
     return rows.length > 0;
   }
 
-  async getAlerts(): Promise<PriceAlert[]> {
-    const rows = await db.select().from(priceAlerts).orderBy(desc(priceAlerts.createdAt));
+  async getAlerts(userId: number): Promise<PriceAlert[]> {
+    const rows = await db.select().from(priceAlerts).where(eq(priceAlerts.userId, userId)).orderBy(desc(priceAlerts.createdAt));
     return rows.map(r => ({
       id: r.id,
       ticker: r.ticker,
@@ -152,7 +191,8 @@ export class DatabaseStorage implements IStorage {
     }));
   }
 
-  async getActiveAlerts(): Promise<PriceAlert[]> {
+  // Used by the background alert checker across all users.
+  async getAllActiveAlerts(): Promise<PriceAlert[]> {
     const rows = await db.select().from(priceAlerts).where(eq(priceAlerts.triggered, false));
     return rows.map(r => ({
       id: r.id,
@@ -166,8 +206,9 @@ export class DatabaseStorage implements IStorage {
     }));
   }
 
-  async addAlert(alert: InsertPriceAlert): Promise<PriceAlert> {
+  async addAlert(userId: number, alert: InsertPriceAlert): Promise<PriceAlert> {
     const [row] = await db.insert(priceAlerts).values({
+      userId,
       ticker: alert.ticker.toUpperCase(),
       companyName: alert.companyName,
       targetPrice: alert.targetPrice,
@@ -185,8 +226,8 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async removeAlert(id: number): Promise<void> {
-    await db.delete(priceAlerts).where(eq(priceAlerts.id, id));
+  async removeAlert(userId: number, id: number): Promise<void> {
+    await db.delete(priceAlerts).where(and(eq(priceAlerts.userId, userId), eq(priceAlerts.id, id)));
   }
 
   async triggerAlert(id: number): Promise<void> {
@@ -195,8 +236,8 @@ export class DatabaseStorage implements IStorage {
       .where(eq(priceAlerts.id, id));
   }
 
-  async getTriggeredAlerts(): Promise<PriceAlert[]> {
-    const rows = await db.select().from(priceAlerts).where(eq(priceAlerts.triggered, true));
+  async getTriggeredAlerts(userId: number): Promise<PriceAlert[]> {
+    const rows = await db.select().from(priceAlerts).where(and(eq(priceAlerts.userId, userId), eq(priceAlerts.triggered, true)));
     return rows.map(r => ({
       id: r.id,
       ticker: r.ticker,
@@ -209,12 +250,13 @@ export class DatabaseStorage implements IStorage {
     }));
   }
 
-  async clearTriggeredAlerts(): Promise<void> {
-    await db.delete(priceAlerts).where(eq(priceAlerts.triggered, true));
+  async clearTriggeredAlerts(userId: number): Promise<void> {
+    await db.delete(priceAlerts).where(and(eq(priceAlerts.userId, userId), eq(priceAlerts.triggered, true)));
   }
 
-  async saveAnalysis(ticker: string, companyName: string, analysis: AIAnalysis, priceAtAnalysis: number | null): Promise<AnalysisHistoryEntry> {
+  async saveAnalysis(userId: number, ticker: string, companyName: string, analysis: AIAnalysis, priceAtAnalysis: number | null): Promise<AnalysisHistoryEntry> {
     const [row] = await db.insert(analysisHistory).values({
+      userId,
       ticker: ticker.toUpperCase(),
       companyName,
       recommendation: analysis.recommendation,
@@ -246,9 +288,9 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getAnalysisHistory(ticker: string): Promise<AnalysisHistoryEntry[]> {
+  async getAnalysisHistory(userId: number, ticker: string): Promise<AnalysisHistoryEntry[]> {
     const rows = await db.select().from(analysisHistory)
-      .where(eq(analysisHistory.ticker, ticker.toUpperCase()))
+      .where(and(eq(analysisHistory.userId, userId), eq(analysisHistory.ticker, ticker.toUpperCase())))
       .orderBy(desc(analysisHistory.createdAt));
     return rows.map(r => ({
       id: r.id,
@@ -268,8 +310,9 @@ export class DatabaseStorage implements IStorage {
     }));
   }
 
-  async getAllAnalysisHistory(): Promise<AnalysisHistoryEntry[]> {
+  async getAllAnalysisHistory(userId: number): Promise<AnalysisHistoryEntry[]> {
     const rows = await db.select().from(analysisHistory)
+      .where(eq(analysisHistory.userId, userId))
       .orderBy(desc(analysisHistory.createdAt));
     return rows.map(r => ({
       id: r.id,
@@ -289,8 +332,8 @@ export class DatabaseStorage implements IStorage {
     }));
   }
 
-  async getInvestorProfile(): Promise<InvestorProfile | null> {
-    const rows = await db.select().from(investorProfile).limit(1);
+  async getInvestorProfile(userId: number): Promise<InvestorProfile | null> {
+    const rows = await db.select().from(investorProfile).where(eq(investorProfile.userId, userId)).limit(1);
     if (rows.length === 0) return null;
     const r = rows[0];
     return {
@@ -303,8 +346,8 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async upsertInvestorProfile(profile: InsertInvestorProfile): Promise<InvestorProfile> {
-    const existing = await db.select().from(investorProfile).limit(1);
+  async upsertInvestorProfile(userId: number, profile: InsertInvestorProfile): Promise<InvestorProfile> {
+    const existing = await db.select().from(investorProfile).where(eq(investorProfile.userId, userId)).limit(1);
     if (existing.length > 0) {
       const [row] = await db.update(investorProfile)
         .set({
@@ -326,6 +369,7 @@ export class DatabaseStorage implements IStorage {
       };
     }
     const [row] = await db.insert(investorProfile).values({
+      userId,
       riskTolerance: profile.riskTolerance,
       investmentHorizon: profile.investmentHorizon,
       ageBracket: profile.ageBracket,
@@ -342,8 +386,9 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getCachedPortfolioAnalysis(maxAgeMinutes: number = 30): Promise<any | null> {
+  async getCachedPortfolioAnalysis(userId: number, maxAgeMinutes: number = 30): Promise<any | null> {
     const rows = await db.select().from(portfolioAnalysisCache)
+      .where(eq(portfolioAnalysisCache.userId, userId))
       .orderBy(desc(portfolioAnalysisCache.createdAt))
       .limit(1);
     if (rows.length === 0) return null;
@@ -357,16 +402,17 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async saveCachedPortfolioAnalysis(data: any): Promise<void> {
-    await db.delete(portfolioAnalysisCache);
+  async saveCachedPortfolioAnalysis(userId: number, data: any): Promise<void> {
+    await db.delete(portfolioAnalysisCache).where(eq(portfolioAnalysisCache.userId, userId));
     await db.insert(portfolioAnalysisCache).values({
+      userId,
       analysisData: JSON.stringify(data),
     });
   }
 
-  async savePortfolioSnapshot(snapshot: { totalValue: number; totalCostBasis: number; totalGain: number; positionCount: number; positionsData: string; snapshotDate: string }): Promise<void> {
+  async savePortfolioSnapshot(userId: number, snapshot: { totalValue: number; totalCostBasis: number; totalGain: number; positionCount: number; positionsData: string; snapshotDate: string }): Promise<void> {
     const existing = await db.select().from(portfolioSnapshots)
-      .where(eq(portfolioSnapshots.snapshotDate, snapshot.snapshotDate))
+      .where(and(eq(portfolioSnapshots.userId, userId), eq(portfolioSnapshots.snapshotDate, snapshot.snapshotDate)))
       .limit(1);
     if (existing.length > 0) {
       await db.update(portfolioSnapshots)
@@ -380,6 +426,7 @@ export class DatabaseStorage implements IStorage {
         .where(eq(portfolioSnapshots.id, existing[0].id));
     } else {
       await db.insert(portfolioSnapshots).values({
+        userId,
         totalValue: snapshot.totalValue,
         totalCostBasis: snapshot.totalCostBasis,
         totalGain: snapshot.totalGain,
@@ -390,8 +437,9 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
-  async getPortfolioSnapshots(limit: number = 90): Promise<any[]> {
+  async getPortfolioSnapshots(userId: number, limit: number = 90): Promise<any[]> {
     const rows = await db.select().from(portfolioSnapshots)
+      .where(eq(portfolioSnapshots.userId, userId))
       .orderBy(desc(portfolioSnapshots.snapshotDate))
       .limit(limit);
     return rows.map(r => ({
@@ -418,23 +466,23 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getBudgetEntries(): Promise<BudgetEntry[]> {
-    const rows = await db.select().from(budgetEntries).orderBy(desc(budgetEntries.createdAt));
+  async getBudgetEntries(userId: number): Promise<BudgetEntry[]> {
+    const rows = await db.select().from(budgetEntries).where(eq(budgetEntries.userId, userId)).orderBy(desc(budgetEntries.createdAt));
     return rows.map(r => this.mapBudgetEntry(r));
   }
 
-  async addBudgetEntry(entry: InsertBudgetEntry): Promise<BudgetEntry> {
-    const [row] = await db.insert(budgetEntries).values(entry).returning();
+  async addBudgetEntry(userId: number, entry: InsertBudgetEntry): Promise<BudgetEntry> {
+    const [row] = await db.insert(budgetEntries).values({ ...entry, userId }).returning();
     return this.mapBudgetEntry(row);
   }
 
-  async updateBudgetEntry(id: number, entry: Partial<InsertBudgetEntry>): Promise<BudgetEntry | undefined> {
-    const [row] = await db.update(budgetEntries).set(entry).where(eq(budgetEntries.id, id)).returning();
+  async updateBudgetEntry(userId: number, id: number, entry: Partial<InsertBudgetEntry>): Promise<BudgetEntry | undefined> {
+    const [row] = await db.update(budgetEntries).set(entry).where(and(eq(budgetEntries.userId, userId), eq(budgetEntries.id, id))).returning();
     return row ? this.mapBudgetEntry(row) : undefined;
   }
 
-  async deleteBudgetEntry(id: number): Promise<void> {
-    await db.delete(budgetEntries).where(eq(budgetEntries.id, id));
+  async deleteBudgetEntry(userId: number, id: number): Promise<void> {
+    await db.delete(budgetEntries).where(and(eq(budgetEntries.userId, userId), eq(budgetEntries.id, id)));
   }
 }
 

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { getStockQuote, getCached, setCache } from "../services/stockData";
 import { storage } from "../storage";
+import { currentUserId } from "../auth";
 import { addPositionRequestSchema, insertInvestorProfileSchema } from "@shared/schema";
 import { generateFullAnalysis, generateTechInsights, generateRebalanceSuggestions } from "../services/portfolioAnalysis";
 
@@ -20,7 +21,7 @@ export function registerPortfolioRoutes(): Router {
 
   router.get("/api/portfolio", async (req, res) => {
     try {
-      const positions = await storage.getPositions();
+      const positions = await storage.getPositions(currentUserId(req));
       res.json(positions);
     } catch (error) {
       console.error("Portfolio fetch error:", error);
@@ -40,7 +41,7 @@ export function registerPortfolioRoutes(): Router {
       const quote = await getStockQuote(ticker);
       const currentPrice = quote.currentPrice;
 
-      const position = await storage.addPosition({
+      const position = await storage.addPosition(currentUserId(req), {
         ticker: ticker.toUpperCase(),
         companyName,
         shares,
@@ -89,7 +90,7 @@ export function registerPortfolioRoutes(): Router {
             currentPrice = purchasePrice;
           }
 
-          await storage.addPosition({
+          await storage.addPosition(currentUserId(req), {
             ticker,
             companyName,
             shares,
@@ -117,7 +118,7 @@ export function registerPortfolioRoutes(): Router {
   router.delete("/api/portfolio/:id", async (req, res) => {
     try {
       const { id } = req.params;
-      await storage.removePosition(id);
+      await storage.removePosition(currentUserId(req), id);
       res.status(204).send();
     } catch (error) {
       console.error("Remove position error:", error);
@@ -139,7 +140,7 @@ export function registerPortfolioRoutes(): Router {
       if (!parseResult.success) {
         return res.status(400).json({ error: "Invalid request", details: parseResult.error.issues });
       }
-      const position = await storage.updatePosition(id, parseResult.data);
+      const position = await storage.updatePosition(currentUserId(req), id, parseResult.data);
       if (!position) {
         return res.status(404).json({ error: "Position not found" });
       }
@@ -152,7 +153,7 @@ export function registerPortfolioRoutes(): Router {
 
   router.get("/api/investor-profile", async (req, res) => {
     try {
-      const profile = await storage.getInvestorProfile();
+      const profile = await storage.getInvestorProfile(currentUserId(req));
       res.json(profile || {
         riskTolerance: "moderate",
         investmentHorizon: "medium",
@@ -172,7 +173,7 @@ export function registerPortfolioRoutes(): Router {
       if (!parsed.success) {
         return res.status(400).json({ error: "Invalid profile data", details: parsed.error.errors });
       }
-      const profile = await storage.upsertInvestorProfile(parsed.data);
+      const profile = await storage.upsertInvestorProfile(currentUserId(req), parsed.data);
       res.json(profile);
     } catch (error) {
       console.error("Update investor profile error:", error);
@@ -183,7 +184,7 @@ export function registerPortfolioRoutes(): Router {
   router.get("/api/portfolio/snapshots", async (req, res) => {
     try {
       const limit = parseInt(req.query.limit as string) || 90;
-      const snapshots = await storage.getPortfolioSnapshots(limit);
+      const snapshots = await storage.getPortfolioSnapshots(currentUserId(req), limit);
       res.json(snapshots);
     } catch (error) {
       console.error("Snapshot fetch error:", error);
@@ -191,9 +192,9 @@ export function registerPortfolioRoutes(): Router {
     }
   });
 
-  router.post("/api/portfolio/snapshot", async (_req, res) => {
+  router.post("/api/portfolio/snapshot", async (req, res) => {
     try {
-      const positions = await storage.getPositions();
+      const positions = await storage.getPositions(currentUserId(req));
       if (positions.length === 0) {
         return res.status(400).json({ error: "No positions to snapshot" });
       }
@@ -220,7 +221,7 @@ export function registerPortfolioRoutes(): Router {
       const totalGain = totalValue - totalCostBasis;
 
       const snapshotDate = new Date().toISOString().split("T")[0];
-      await storage.savePortfolioSnapshot({
+      await storage.savePortfolioSnapshot(currentUserId(req), {
         totalValue,
         totalCostBasis,
         totalGain,
@@ -238,9 +239,9 @@ export function registerPortfolioRoutes(): Router {
     }
   });
 
-  router.get("/api/portfolio/analyze", async (_req, res) => {
+  router.get("/api/portfolio/analyze", async (req, res) => {
     try {
-      const cached = await storage.getCachedPortfolioAnalysis(30);
+      const cached = await storage.getCachedPortfolioAnalysis(currentUserId(req), 30);
       if (cached) {
         return res.json(cached);
       }
@@ -251,17 +252,17 @@ export function registerPortfolioRoutes(): Router {
   });
 
   router.post("/api/portfolio/analyze", async (req, res) => {
-    if (!checkAiRateLimit("portfolio-analyze")) {
+    if (!checkAiRateLimit(`portfolio-analyze:${currentUserId(req)}`)) {
       return res.status(429).json({ error: "Please wait at least 30 seconds between analyses.", retryAfter: 30 });
     }
 
     try {
-      const positions = await storage.getPositions();
+      const positions = await storage.getPositions(currentUserId(req));
       if (positions.length === 0) {
         return res.status(400).json({ error: "No positions in portfolio to analyze" });
       }
 
-      const profile = await storage.getInvestorProfile();
+      const profile = await storage.getInvestorProfile(currentUserId(req));
       const investorCtx = profile || {
         riskTolerance: "moderate",
         investmentHorizon: "medium",
@@ -272,10 +273,10 @@ export function registerPortfolioRoutes(): Router {
 
       const { stockDataForPrompt, ...result } = await generateFullAnalysis(positions, investorCtx);
 
-      await storage.saveCachedPortfolioAnalysis(result);
+      await storage.saveCachedPortfolioAnalysis(currentUserId(req), result);
 
       const snapshotDate = new Date().toISOString().split("T")[0];
-      storage.savePortfolioSnapshot({
+      storage.savePortfolioSnapshot(currentUserId(req), {
         totalValue: result.portfolio.totalValue,
         totalCostBasis: result.portfolio.totalCostBasis,
         totalGain: result.portfolio.totalGain,
@@ -298,12 +299,12 @@ export function registerPortfolioRoutes(): Router {
   });
 
   router.post("/api/portfolio/tech-insights", async (req, res) => {
-    if (!checkAiRateLimit("tech-insights")) {
+    if (!checkAiRateLimit(`tech-insights:${currentUserId(req)}`)) {
       return res.status(429).json({ error: "Please wait at least 30 seconds between analyses.", retryAfter: 30 });
     }
 
     try {
-      const positions = await storage.getPositions();
+      const positions = await storage.getPositions(currentUserId(req));
       if (positions.length === 0) {
         return res.status(400).json({ error: "No positions in portfolio to analyze" });
       }
@@ -324,24 +325,24 @@ export function registerPortfolioRoutes(): Router {
     }
   });
 
-  router.post("/api/portfolio/rebalance", async (_req, res) => {
-    const cacheKey = "rebalance-suggestions";
+  router.post("/api/portfolio/rebalance", async (req, res) => {
+    const cacheKey = `rebalance-suggestions:${currentUserId(req)}`;
     const cached = getCached<any>(cacheKey);
     if (cached) {
       return res.json(cached);
     }
 
-    if (!checkAiRateLimit("portfolio-rebalance")) {
+    if (!checkAiRateLimit(`portfolio-rebalance:${currentUserId(req)}`)) {
       return res.status(429).json({ error: "Please wait at least 30 seconds between rebalancing requests.", retryAfter: 30 });
     }
 
     try {
-      const positions = await storage.getPositions();
+      const positions = await storage.getPositions(currentUserId(req));
       if (positions.length === 0) {
         return res.status(400).json({ error: "No positions in portfolio to rebalance" });
       }
 
-      const profile = await storage.getInvestorProfile();
+      const profile = await storage.getInvestorProfile(currentUserId(req));
       const investorCtx = profile || {
         riskTolerance: "moderate",
         investmentHorizon: "medium",

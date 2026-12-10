@@ -24,6 +24,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { AccountMenu } from "@/components/AccountMenu";
 import { exportPortfolioAnalysisPDF } from "@/lib/pdfExport";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import type { StockPosition, InvestorProfile } from "@shared/schema";
@@ -338,6 +339,7 @@ export default function Analysis() {
               </Button>
             </Link>
             <ThemeToggle />
+            <AccountMenu />
           </div>
         </div>
       </header>

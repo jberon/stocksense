@@ -6,7 +6,7 @@ const CHECK_INTERVAL = 60000;
 export function startAlertChecker() {
   setInterval(async () => {
     try {
-      const activeAlerts = await storage.getActiveAlerts();
+      const activeAlerts = await storage.getAllActiveAlerts();
       if (activeAlerts.length === 0) return;
 
       const tickerGroups = new Map<string, typeof activeAlerts>();

@@ -1,0 +1,1 @@
+- [Accounts and data ownership](accounts-and-data-ownership.md) — every personal-data table/cache is per-user; first signup claims legacy data (careful when testing).

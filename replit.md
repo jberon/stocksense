@@ -43,7 +43,8 @@ Preferred communication style: Simple, everyday language.
 - **Database Models**: `shared/models/` contains Drizzle table definitions (e.g., conversations, messages)
 - **Migrations**: Generated via `drizzle-kit push` to `./migrations` folder
 - **Portfolio Storage**: PostgreSQL via DatabaseStorage class (`server/storage.ts`)
-- **DB Tables**: stock_positions, watchlist_items, price_alerts, analysis_history, portfolio_snapshots, budget_entries
+- **DB Tables**: users, user_sessions, stock_positions, watchlist_items, price_alerts, analysis_history, portfolio_snapshots, budget_entries
+- **Accounts**: Multi-user username/password auth (`server/auth.ts`, scrypt hashes, Postgres-backed sessions via SESSION_SECRET). All `/api` routes except `/api/auth/*` require sign-in. Every personal-data table has a `user_id` column and every storage method takes `userId` first — never query personal data without it. Rows created before accounts existed (`user_id` NULL) are claimed by the first account created.
 - **DB Indexes**: ticker on stock_positions/watchlist_items/price_alerts/analysis_history; triggered on price_alerts; snapshot_date on portfolio_snapshots; type on budget_entries
 - **Safe JSON Parsing**: `safeJsonParse()` in storage.ts wraps all JSON.parse calls with try-catch fallbacks to prevent crashes from malformed data
 

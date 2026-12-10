@@ -41,6 +41,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { AccountMenu } from "@/components/AccountMenu";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import {
   ResponsiveContainer,
@@ -612,6 +613,7 @@ export default function Budget() {
               </Button>
             </Link>
             <ThemeToggle />
+            <AccountMenu />
           </div>
         </div>
       </header>

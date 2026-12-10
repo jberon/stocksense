@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { AccountMenu } from "@/components/AccountMenu";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { StockSearch } from "@/components/StockSearch";
 import { StockQuoteCard } from "@/components/StockQuoteCard";
@@ -170,6 +171,7 @@ export default function Home() {
               </Button>
             </Link>
             <ThemeToggle />
+            <AccountMenu />
           </div>
         </div>
       </header>

@@ -4,7 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { PasswordGate } from "@/components/PasswordGate";
+import { AuthGate } from "@/components/AuthGate";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/Dashboard";
 import Home from "@/pages/Home";
@@ -32,10 +32,10 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <ErrorBoundary level="page">
-          <PasswordGate>
+          <AuthGate>
             <Toaster />
             <Router />
-          </PasswordGate>
+          </AuthGate>
         </ErrorBoundary>
       </TooltipProvider>
     </QueryClientProvider>

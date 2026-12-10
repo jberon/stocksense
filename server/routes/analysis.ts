@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { storage } from "../storage";
+import { currentUserId } from "../auth";
 
 export function registerAnalysisRoutes(): Router {
   const router = Router();
@@ -10,7 +11,7 @@ export function registerAnalysisRoutes(): Router {
       if (!symbol || symbol.length > 10) {
         return res.status(400).json({ error: "Invalid symbol" });
       }
-      const history = await storage.getAnalysisHistory(symbol);
+      const history = await storage.getAnalysisHistory(currentUserId(req), symbol);
       res.json(history);
     } catch (error) {
       console.error("Analysis history error:", error);
@@ -20,7 +21,7 @@ export function registerAnalysisRoutes(): Router {
 
   router.get("/api/analysis/history", async (req, res) => {
     try {
-      const history = await storage.getAllAnalysisHistory();
+      const history = await storage.getAllAnalysisHistory(currentUserId(req));
       res.json(history);
     } catch (error) {
       console.error("All analysis history error:", error);
