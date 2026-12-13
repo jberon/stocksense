@@ -521,7 +521,7 @@ export default function Budget() {
   const [dialogType, setDialogType] = useState<"income" | "expense">("expense");
 
   useEffect(() => {
-    document.title = "Budget | Josh's Tech Investments Hub";
+    document.title = "Budget | StockSense AI";
   }, []);
 
   const { data: entries = [], isLoading: entriesLoading } = useQuery<BudgetEntry[]>({

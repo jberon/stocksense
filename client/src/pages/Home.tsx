@@ -30,7 +30,7 @@ export default function Home() {
   const { toast } = useToast();
 
   useEffect(() => {
-    document.title = "Stock Research | Josh's Tech Investments Hub";
+    document.title = "Stock Research | StockSense AI";
   }, []);
 
   const [selectedStock, setSelectedStock] = useState<{ symbol: string; name: string } | null>(() => {
@@ -275,7 +275,7 @@ export default function Home() {
       <footer className="border-t border-border py-6 mt-12 safe-bottom">
         <div className="container mx-auto px-4 text-center text-sm text-muted-foreground">
           <p data-testid="text-disclaimer">
-            Josh's Tech Investments Hub provides information for educational purposes only.
+            StockSense AI provides information for educational purposes only.
             This is not financial advice. Always do your own research before making investment decisions.
           </p>
         </div>

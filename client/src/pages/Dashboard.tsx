@@ -45,7 +45,7 @@ export default function Dashboard() {
   const { toast } = useToast();
 
   useEffect(() => {
-    document.title = "Dashboard | Josh's Tech Investments Hub";
+    document.title = "Dashboard | StockSense AI";
   }, []);
 
   const [deleteTarget, setDeleteTarget] = useState<EnrichedPosition | null>(null);
@@ -104,7 +104,7 @@ export default function Dashboard() {
               <TrendingUp className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="font-bold text-lg leading-tight" data-testid="text-app-title">Josh's Tech Investments Hub</h1>
+              <h1 className="font-bold text-lg leading-tight" data-testid="text-app-title">StockSense AI</h1>
               <p className="text-xs text-muted-foreground hidden sm:block">Portfolio Dashboard</p>
             </div>
           </div>
@@ -295,7 +295,7 @@ function EmptyDashboard() {
   return (
     <div className="flex flex-col items-center justify-center py-20 text-center">
       <Briefcase className="h-16 w-16 text-muted-foreground mb-6" />
-      <h2 className="text-2xl font-bold mb-2">Welcome to Josh's Tech Investments Hub</h2>
+      <h2 className="text-2xl font-bold mb-2">Welcome to StockSense AI</h2>
       <p className="text-muted-foreground mb-6 max-w-md">
         Start by adding your stock positions to track your portfolio performance,
         get AI-powered analysis, and compare your holdings.

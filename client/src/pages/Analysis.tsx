@@ -155,7 +155,7 @@ export default function Analysis() {
   const { toast } = useToast();
 
   useEffect(() => {
-    document.title = "Portfolio Analysis | Josh's Tech Investments Hub";
+    document.title = "Portfolio Analysis | StockSense AI";
   }, []);
 
   const { data: positions = [] } = useQuery<StockPosition[]>({
@@ -255,7 +255,7 @@ export default function Analysis() {
               <BarChart3 className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="font-bold text-lg leading-tight" data-testid="text-page-title">Josh's Tech Investments Hub</h1>
+              <h1 className="font-bold text-lg leading-tight" data-testid="text-page-title">StockSense AI</h1>
               <p className="text-xs text-muted-foreground hidden sm:block">Portfolio Analysis</p>
             </div>
           </div>
@@ -498,7 +498,7 @@ export default function Analysis() {
       <footer className="border-t border-border py-6 mt-12 safe-bottom">
         <div className="container mx-auto px-4 text-center text-sm text-muted-foreground">
           <p data-testid="text-disclaimer">
-            Josh's Tech Investments Hub provides information for educational purposes only.
+            StockSense AI provides information for educational purposes only.
             This is not financial advice. Always consult a qualified financial advisor before making investment decisions.
             Past performance does not guarantee future results.
           </p>

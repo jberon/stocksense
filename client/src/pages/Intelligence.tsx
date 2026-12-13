@@ -369,7 +369,7 @@ export default function IntelligencePage() {
   });
 
   useEffect(() => {
-    document.title = "Market Intelligence | Josh's Tech Investments Hub";
+    document.title = "Market Intelligence | StockSense AI";
   }, []);
 
   const briefing = data?.briefing;

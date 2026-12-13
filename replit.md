@@ -1,8 +1,8 @@
-# Josh's Tech Investments Hub - Smart Investment Analysis Platform
+# StockSense AI - Smart Investment Analysis Platform
 
 ## Overview
 
-Josh's Tech Investments Hub is a full-stack web application that provides AI-powered stock analysis, portfolio tracking, and market news sentiment analysis. The platform allows users to search for stocks, view real-time quotes, analyze news sentiment, get AI-generated buy/sell recommendations, and track their investment portfolio.
+StockSense AI is a full-stack web application that provides AI-powered stock analysis, portfolio tracking, and market news sentiment analysis. The platform allows users to search for stocks, view real-time quotes, analyze news sentiment, get AI-generated buy/sell recommendations, and track their investment portfolio.
 
 The application uses a React frontend with a Node.js/Express backend, PostgreSQL database via Drizzle ORM, and integrates with OpenAI for generating stock analysis recommendations.
 

@@ -77,4 +77,4 @@ export const SECTOR_COLORS = [
   "hsl(300, 60%, 50%)",
 ];
 
-export const SEC_DISCLAIMER = "Josh's Tech Investments Hub is for informational and educational purposes only. It does not constitute investment advice, financial advice, trading advice, or any other sort of advice. You should not treat any of the content as such. Josh's Tech Investments Hub does not recommend that any securities should be bought, sold, or held by you. Do your own due diligence and consult your financial advisor before making any investment decisions.";
+export const SEC_DISCLAIMER = "StockSense AI is for informational and educational purposes only. It does not constitute investment advice, financial advice, trading advice, or any other sort of advice. You should not treat any of the content as such. StockSense AI does not recommend that any securities should be bought, sold, or held by you. Do your own due diligence and consult your financial advisor before making any investment decisions.";

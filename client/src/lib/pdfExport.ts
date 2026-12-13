@@ -138,7 +138,7 @@ export function exportPortfolioAnalysisPDF(data: PortfolioAnalysisResponse): voi
   doc.setFontSize(14);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(255, 255, 255);
-  doc.text("Josh's Tech Investments Hub", MARGIN, 12);
+  doc.text("StockSense AI", MARGIN, 12);
   doc.setFontSize(7);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(180, 190, 210);

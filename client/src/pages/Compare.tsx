@@ -34,7 +34,7 @@ export default function Compare() {
   const hasInitialized = useRef(false);
 
   useEffect(() => {
-    document.title = "Compare Stocks | Josh's Tech Investments Hub";
+    document.title = "Compare Stocks | StockSense AI";
   }, []);
 
   const { data: portfolio, isLoading: portfolioLoading } = useQuery<any[]>({
