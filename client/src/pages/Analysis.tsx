@@ -349,7 +349,7 @@ export default function Analysis() {
           <div className="text-center py-16">
             <PieChart className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
             <h2 className="text-xl font-semibold mb-2">No Portfolio Positions</h2>
-            <p className="text-muted-foreground mb-6">Add stocks to your portfolio on the home page, then come back to analyze them.</p>
+            <p className="text-muted-foreground mb-6">Add stocks to your portfolio on the Dashboard, then come back to analyze them.</p>
             <Link href="/dashboard">
               <Button data-testid="button-go-home">
                 <ArrowLeft className="h-4 w-4 mr-2" /> Go to Dashboard

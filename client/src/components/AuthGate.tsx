@@ -26,10 +26,18 @@ export function useCurrentUser(): PublicUser | null {
   return useContext(CurrentUserContext);
 }
 
+// Switch the signed-in user in place. queryClient.clear() would also remove the
+// "who am I" query that AuthGate is watching, so the screen would not change until
+// a reload. Drop everything else (it belonged to the previous user) and update that
+// one query instead.
+function setSignedInUser(user: PublicUser | null) {
+  queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== ME_KEY[0] });
+  queryClient.setQueryData(ME_KEY, user);
+}
+
 export async function signOut() {
   await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
-  queryClient.clear();
-  queryClient.setQueryData(ME_KEY, null);
+  setSignedInUser(null);
 }
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
@@ -40,8 +48,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     return queryClient.getQueryCache().subscribe((event) => {
       const err = event.query.state.error as Error | null;
       if (event.type === "updated" && err?.message?.startsWith("401") && event.query.queryKey[0] !== ME_KEY[0]) {
-        queryClient.clear();
-        queryClient.setQueryData(ME_KEY, null);
+        setSignedInUser(null);
       }
     });
   }, []);
@@ -98,8 +105,8 @@ function SignInScreen() {
         return;
       }
       localStorage.setItem(RETURNING_KEY, "1");
-      queryClient.clear();
-      await queryClient.fetchQuery({ queryKey: ME_KEY, queryFn: fetchMe });
+      // Both endpoints answer with the signed-in user, so show the app straight away.
+      setSignedInUser(body as PublicUser);
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {
