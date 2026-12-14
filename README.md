@@ -8,6 +8,10 @@ StockSense tracks your stock portfolio, researches individual companies, and exp
 
 > Personal project, built with AI coding agents on Replit. Not financial advice.
 
+![Walkthrough of the live app with a sample portfolio: the dashboard with gains and risk flags, the AI review of risk, taxes and strategy, a hold call for Apple with its reasons, research on Costco, and four holdings compared side by side](docs/images/walkthrough.gif)
+
+<sub>A 17-second walkthrough of the live app, captured screen by screen with a sample portfolio.</sub>
+
 ## What it does
 
 | Area | What you get |
