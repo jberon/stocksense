@@ -11,6 +11,8 @@ import {
   RotateCcw,
   Wallet,
   Activity,
+  Plus,
+  Upload,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -165,7 +167,7 @@ export default function Dashboard() {
           {isLoading ? (
             <DashboardSkeleton />
           ) : positions.length === 0 ? (
-            <EmptyDashboard />
+            <EmptyDashboard onAddOpen={() => setAddOpen(true)} onCsvOpen={() => setCsvOpen(true)} />
           ) : (
             <div className="space-y-6">
               <PortfolioSummary
@@ -291,7 +293,7 @@ export default function Dashboard() {
   );
 }
 
-function EmptyDashboard() {
+function EmptyDashboard({ onAddOpen, onCsvOpen }: { onAddOpen: () => void; onCsvOpen: () => void }) {
   return (
     <div className="flex flex-col items-center justify-center py-20 text-center">
       <Briefcase className="h-16 w-16 text-muted-foreground mb-6" />
@@ -300,9 +302,17 @@ function EmptyDashboard() {
         Start by adding your stock positions to track your portfolio performance,
         get AI-powered analysis, and compare your holdings.
       </p>
-      <div className="flex gap-3">
+      <div className="flex flex-wrap justify-center gap-3">
+        <Button onClick={onAddOpen} data-testid="button-add-first-position">
+          <Plus className="h-4 w-4 mr-2" />
+          Add your first position
+        </Button>
+        <Button variant="outline" onClick={onCsvOpen} data-testid="button-import-first-csv">
+          <Upload className="h-4 w-4 mr-2" />
+          Import from CSV
+        </Button>
         <Link href="/research">
-          <Button data-testid="button-start-research">
+          <Button variant="outline" data-testid="button-start-research">
             <Search className="h-4 w-4 mr-2" />
             Research Stocks
           </Button>
