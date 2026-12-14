@@ -10,11 +10,15 @@ import { registerBudgetRoutes } from "./routes/budget";
 import { registerIntelligenceRoutes } from "./routes/intelligence";
 import { startAlertChecker } from "./services/alertChecker";
 import { setupSessions, registerAuthRoutes, requireAuth } from "./auth";
+import { storage } from "./storage";
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  const removed = await storage.deleteUnownedData();
+  if (removed > 0) console.log(`Deleted ${removed} rows of pre-account data`);
+
   setupSessions(app);
   app.use(registerAuthRoutes());
   // Everything else under /api requires a signed-in user.

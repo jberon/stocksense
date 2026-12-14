@@ -21,8 +21,7 @@ export interface IStorage {
   getUser(id: number): Promise<DbUser | undefined>;
   createUser(username: string, passwordHash: string): Promise<DbUser>;
   updateUserPassword(id: number, passwordHash: string): Promise<void>;
-  hasUnownedData(): Promise<boolean>;
-  claimUnownedData(userId: number): Promise<void>;
+  deleteUnownedData(): Promise<number>;
 
   getPositions(userId: number): Promise<StockPosition[]>;
   getPosition(userId: number, id: string): Promise<StockPosition | undefined>;
@@ -82,20 +81,16 @@ export class DatabaseStorage implements IStorage {
     await db.update(users).set({ passwordHash }).where(eq(users.id, id));
   }
 
-  async hasUnownedData(): Promise<boolean> {
-    for (const table of LEGACY_TABLES) {
-      const rows = await db.select({ id: table.id }).from(table).where(isNull(table.userId)).limit(1);
-      if (rows.length > 0) return true;
-    }
-    return false;
-  }
-
-  // Assigns rows created before accounts existed to the given user.
-  async claimUnownedData(userId: number): Promise<void> {
-    await db.transaction(async (tx) => {
+  // Deletes rows saved before accounts existed (no owner). The owner asked for this data to be removed.
+  // Every insert now sets user_id, so this only ever affects pre-account rows. Returns rows deleted.
+  async deleteUnownedData(): Promise<number> {
+    return db.transaction(async (tx) => {
+      let deleted = 0;
       for (const table of LEGACY_TABLES) {
-        await tx.update(table).set({ userId }).where(isNull(table.userId));
+        const rows = await tx.delete(table).where(isNull(table.userId)).returning({ id: table.id });
+        deleted += rows.length;
       }
+      return deleted;
     });
   }
 

@@ -99,7 +99,6 @@ function SignInScreen() {
       }
       localStorage.setItem(RETURNING_KEY, "1");
       queryClient.clear();
-      // Re-fetch so the response includes whether there is unclaimed data.
       await queryClient.fetchQuery({ queryKey: ME_KEY, queryFn: fetchMe });
     } catch {
       setError("Something went wrong. Please try again.");

@@ -11,8 +11,8 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 
-// Owner column for every per-user table. Nullable only so rows created before
-// accounts existed can be claimed by the first account (see server/auth.ts).
+// Owner column for every per-user table. Nullable only because rows from before accounts
+// existed had no owner; those are deleted at startup (see server/routes.ts).
 const ownerId = () => integer("user_id").references(() => users.id, { onDelete: "cascade" });
 
 export const stockPositions = pgTable("stock_positions", {
@@ -394,4 +394,4 @@ export const changePasswordSchema = z.object({
   newPassword: z.string().min(8, "Password must be at least 8 characters").max(200),
 });
 
-export type PublicUser = { id: number; username: string; legacyDataAvailable?: boolean };
+export type PublicUser = { id: number; username: string };

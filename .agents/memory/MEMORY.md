@@ -1,1 +1,1 @@
-- [Accounts and data ownership](accounts-and-data-ownership.md) — every personal-data table/cache is per-user; unowned legacy data is claimable only with a secret code.
+- [Accounts and data ownership](accounts-and-data-ownership.md) — every personal-data table/cache is per-user; ownerless rows are deleted at startup.

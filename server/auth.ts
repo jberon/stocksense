@@ -73,19 +73,6 @@ function toPublic(user: { id: number; username: string }): PublicUser {
   return { id: user.id, username: user.username };
 }
 
-// Data saved before accounts existed has no owner. It can only be claimed by a signed-in
-// user who knows LEGACY_CLAIM_CODE, so a stranger signing up first can never receive it.
-function legacyClaimCode(): string | null {
-  const code = process.env.LEGACY_CLAIM_CODE?.trim();
-  return code ? code : null;
-}
-
-function codesMatch(given: string, expected: string): boolean {
-  const a = Buffer.from(given);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 function establishSession(req: Request, userId: number): Promise<void> {
   return new Promise((resolve, reject) => {
     req.session.regenerate((err) => {
@@ -162,24 +149,7 @@ export function registerAuthRoutes(): Router {
     if (!id) return res.status(401).json({ error: "Not signed in" });
     const user = await storage.getUser(id);
     if (!user) return res.status(401).json({ error: "Not signed in" });
-    const legacyDataAvailable = legacyClaimCode() !== null && (await storage.hasUnownedData());
-    res.json({ ...toPublic(user), legacyDataAvailable });
-  });
-
-  router.post("/api/auth/claim-legacy", requireAuth, async (req, res) => {
-    if (tooManyAttempts(req)) return res.status(429).json({ error: "Too many attempts. Try again later." });
-    const expected = legacyClaimCode();
-    if (!expected) return res.status(404).json({ error: "There is no data to claim" });
-    const given = typeof req.body?.code === "string" ? req.body.code.trim() : "";
-    if (!codesMatch(given, expected)) return res.status(403).json({ error: "That claim code is incorrect" });
-    try {
-      if (!(await storage.hasUnownedData())) return res.status(404).json({ error: "There is no data to claim" });
-      await storage.claimUnownedData(currentUserId(req));
-      res.json({ success: true });
-    } catch (error) {
-      console.error("Claim legacy data error:", error);
-      res.status(500).json({ error: "Failed to claim data" });
-    }
+    res.json(toPublic(user));
   });
 
   router.post("/api/auth/change-password", requireAuth, async (req, res) => {
