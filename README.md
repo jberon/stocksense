@@ -72,3 +72,7 @@ docs/     Product review and backlog
 ## Roadmap
 
 An expert-panel review of the app, with a prioritized backlog, is in [`docs/rory`](docs/rory).
+
+## License
+
+[MIT](LICENSE)
