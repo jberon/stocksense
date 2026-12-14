@@ -40,6 +40,14 @@ You can also import positions from a CSV file and export an analysis as a PDF.
 
 React 18, TypeScript, Vite, Tailwind CSS with shadcn/ui, TanStack Query and Recharts on the front end. Express 5, PostgreSQL and Drizzle ORM on the back end, with username and password accounts and Postgres-backed sessions.
 
+## How this was built
+
+I'm an AI product leader, not a software engineer. I chose the investing approach StockSense follows and the rules it has to keep, and AI coding agents wrote the code on Replit. Claude helped prepare the repository for publishing.
+
+- **The product calls.** Apply one philosophy the same way every time, instead of letting a model improvise. Put rules before the model, so the same numbers always get the same call. Keep a fallback that works when the AI doesn't. Give everyone a private account, so every portfolio stays with its owner.
+- **The review.** An expert-panel review of the app, with a prioritized backlog, is in [`docs/rory`](docs/rory).
+- **Not done yet:** automated tests. The rules that tie each call to the numbers should be the first thing they cover.
+
 ## Running locally
 
 Requirements: Node.js 20+, a PostgreSQL database, a [Finnhub](https://finnhub.io) API key and an OpenAI API key.
