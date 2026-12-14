@@ -155,7 +155,7 @@ export function exportPortfolioAnalysisPDF(data: PortfolioAnalysisResponse): voi
   if (sortedByWeight.length === 0) {
     y = wrappedText(doc, "No positions to analyze.", y);
     addDisclaimer(doc);
-    doc.save("Josh-Tech-Investments-Analysis.pdf");
+    doc.save("StockSense-Portfolio-Analysis.pdf");
     return;
   }
 
@@ -434,7 +434,7 @@ export function exportPortfolioAnalysisPDF(data: PortfolioAnalysisResponse): voi
   }
 
   addDisclaimer(doc);
-  doc.save("Josh-Tech-Investments-Analysis.pdf");
+  doc.save("StockSense-Portfolio-Analysis.pdf");
 }
 
 function addDisclaimer(doc: jsPDF): void {

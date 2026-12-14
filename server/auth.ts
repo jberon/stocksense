@@ -4,10 +4,8 @@ import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import { scrypt, randomBytes, timingSafeEqual } from "crypto";
 import { promisify } from "util";
-import { sql } from "drizzle-orm";
-import { credentialsSchema, changePasswordSchema, users, type PublicUser } from "@shared/schema";
+import { credentialsSchema, changePasswordSchema, type PublicUser } from "@shared/schema";
 import { storage } from "./storage";
-import { db } from "./db";
 
 declare module "express-session" {
   interface SessionData {
@@ -75,6 +73,19 @@ function toPublic(user: { id: number; username: string }): PublicUser {
   return { id: user.id, username: user.username };
 }
 
+// Data saved before accounts existed has no owner. It can only be claimed by a signed-in
+// user who knows LEGACY_CLAIM_CODE, so a stranger signing up first can never receive it.
+function legacyClaimCode(): string | null {
+  const code = process.env.LEGACY_CLAIM_CODE?.trim();
+  return code ? code : null;
+}
+
+function codesMatch(given: string, expected: string): boolean {
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 function establishSession(req: Request, userId: number): Promise<void> {
   return new Promise((resolve, reject) => {
     req.session.regenerate((err) => {
@@ -113,10 +124,7 @@ export function registerAuthRoutes(): Router {
       if (await storage.getUserByUsername(username)) {
         return res.status(409).json({ error: "That username is taken" });
       }
-      const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(users);
       const user = await storage.createUser(username, await hashPassword(password));
-      // Data saved before accounts existed belongs to whoever owned the app, i.e. the first account.
-      if (count === 0) await storage.claimUnownedData(user.id);
       await establishSession(req, user.id);
       res.status(201).json(toPublic(user));
     } catch (error) {
@@ -154,7 +162,24 @@ export function registerAuthRoutes(): Router {
     if (!id) return res.status(401).json({ error: "Not signed in" });
     const user = await storage.getUser(id);
     if (!user) return res.status(401).json({ error: "Not signed in" });
-    res.json(toPublic(user));
+    const legacyDataAvailable = legacyClaimCode() !== null && (await storage.hasUnownedData());
+    res.json({ ...toPublic(user), legacyDataAvailable });
+  });
+
+  router.post("/api/auth/claim-legacy", requireAuth, async (req, res) => {
+    if (tooManyAttempts(req)) return res.status(429).json({ error: "Too many attempts. Try again later." });
+    const expected = legacyClaimCode();
+    if (!expected) return res.status(404).json({ error: "There is no data to claim" });
+    const given = typeof req.body?.code === "string" ? req.body.code.trim() : "";
+    if (!codesMatch(given, expected)) return res.status(403).json({ error: "That claim code is incorrect" });
+    try {
+      if (!(await storage.hasUnownedData())) return res.status(404).json({ error: "There is no data to claim" });
+      await storage.claimUnownedData(currentUserId(req));
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Claim legacy data error:", error);
+      res.status(500).json({ error: "Failed to claim data" });
+    }
   });
 
   router.post("/api/auth/change-password", requireAuth, async (req, res) => {

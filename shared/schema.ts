@@ -394,4 +394,4 @@ export const changePasswordSchema = z.object({
   newPassword: z.string().min(8, "Password must be at least 8 characters").max(200),
 });
 
-export type PublicUser = { id: number; username: string };
+export type PublicUser = { id: number; username: string; legacyDataAvailable?: boolean };

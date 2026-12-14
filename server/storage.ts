@@ -13,12 +13,15 @@ function safeJsonParse<T>(raw: string, fallback: T): T {
 
 type DbUser = typeof users.$inferSelect;
 
+const LEGACY_TABLES = [stockPositions, investorProfile, watchlistItems, priceAlerts, portfolioAnalysisCache, portfolioSnapshots, analysisHistory, budgetEntries] as const;
+
 // Every per-user method takes the signed-in user's id first and only touches that user's rows.
 export interface IStorage {
   getUserByUsername(username: string): Promise<DbUser | undefined>;
   getUser(id: number): Promise<DbUser | undefined>;
   createUser(username: string, passwordHash: string): Promise<DbUser>;
   updateUserPassword(id: number, passwordHash: string): Promise<void>;
+  hasUnownedData(): Promise<boolean>;
   claimUnownedData(userId: number): Promise<void>;
 
   getPositions(userId: number): Promise<StockPosition[]>;
@@ -79,10 +82,18 @@ export class DatabaseStorage implements IStorage {
     await db.update(users).set({ passwordHash }).where(eq(users.id, id));
   }
 
+  async hasUnownedData(): Promise<boolean> {
+    for (const table of LEGACY_TABLES) {
+      const rows = await db.select({ id: table.id }).from(table).where(isNull(table.userId)).limit(1);
+      if (rows.length > 0) return true;
+    }
+    return false;
+  }
+
   // Assigns rows created before accounts existed to the given user.
   async claimUnownedData(userId: number): Promise<void> {
     await db.transaction(async (tx) => {
-      for (const table of [stockPositions, investorProfile, watchlistItems, priceAlerts, portfolioAnalysisCache, portfolioSnapshots, analysisHistory, budgetEntries]) {
+      for (const table of LEGACY_TABLES) {
         await tx.update(table).set({ userId }).where(isNull(table.userId));
       }
     });

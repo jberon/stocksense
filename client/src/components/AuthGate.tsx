@@ -5,11 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, TrendingUp } from "lucide-react";
+import { Loader2, TrendingUp, PieChart, Activity, Wallet, Lock } from "lucide-react";
 import { queryClient } from "@/lib/queryClient";
 import type { PublicUser } from "@shared/schema";
 
-const ME_KEY = ["/api/auth/me"];
+export const ME_KEY = ["/api/auth/me"];
+// Set once this browser has signed in, so returning visitors land on "Sign in" instead of "Create account".
+const RETURNING_KEY = "stocksense_returning";
 
 async function fetchMe(): Promise<PublicUser | null> {
   const res = await fetch("/api/auth/me", { credentials: "include" });
@@ -66,7 +68,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 }
 
 function SignInScreen() {
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<"login" | "signup">(() =>
+    localStorage.getItem(RETURNING_KEY) ? "login" : "signup",
+  );
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -93,8 +97,10 @@ function SignInScreen() {
         setError(body.error || "Something went wrong. Please try again.");
         return;
       }
+      localStorage.setItem(RETURNING_KEY, "1");
       queryClient.clear();
-      queryClient.setQueryData(ME_KEY, body as PublicUser);
+      // Re-fetch so the response includes whether there is unclaimed data.
+      await queryClient.fetchQuery({ queryKey: ME_KEY, queryFn: fetchMe });
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {
@@ -103,24 +109,40 @@ function SignInScreen() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader className="text-center space-y-2">
-          <div className="flex justify-center">
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <div className="w-full max-w-4xl grid gap-8 md:grid-cols-2 md:items-center">
+        <section className="space-y-6 text-center md:text-left">
+          <div className="flex items-center gap-3 justify-center md:justify-start">
             <div className="rounded-full bg-primary/10 p-3">
-              <TrendingUp className="h-8 w-8 text-primary" />
+              <TrendingUp className="h-7 w-7 text-primary" />
             </div>
+            <span className="text-2xl font-bold" data-testid="text-brand">StockSense AI</span>
           </div>
-          <CardTitle className="text-xl sm:text-2xl">StockSense AI</CardTitle>
+          <div className="space-y-2">
+            <h1 className="text-3xl sm:text-4xl font-bold leading-tight">Understand your investments in plain English.</h1>
+            <p className="text-muted-foreground">
+              Track your portfolio, get AI analysis of your holdings, follow market risks, and plan your monthly budget. Free to use.
+            </p>
+          </div>
+          <ul className="space-y-3 text-sm text-left max-w-sm mx-auto md:mx-0">
+            <li className="flex gap-3"><PieChart className="h-5 w-5 text-primary shrink-0" /> AI portfolio review with risks, opportunities, and rebalancing ideas</li>
+            <li className="flex gap-3"><Activity className="h-5 w-5 text-primary shrink-0" /> Live market briefing: Fed outlook, geopolitics, sector moves</li>
+            <li className="flex gap-3"><Wallet className="h-5 w-5 text-primary shrink-0" /> Budget tracker that shows how much you can invest each month</li>
+            <li className="flex gap-3"><Lock className="h-5 w-5 text-primary shrink-0" /> Your data is private to your account</li>
+          </ul>
+        </section>
+      <Card className="w-full max-w-sm mx-auto">
+        <CardHeader className="text-center space-y-1">
+          <CardTitle className="text-xl">{mode === "signup" ? "Create your free account" : "Welcome back"}</CardTitle>
           <p className="text-sm text-muted-foreground">
-            {mode === "login" ? "Sign in to your account" : "Create your own private account"}
+            {mode === "login" ? "Sign in to see your portfolio" : "Takes 10 seconds. No email needed."}
           </p>
         </CardHeader>
         <CardContent>
           <Tabs value={mode} onValueChange={(v) => { setMode(v as "login" | "signup"); setError(""); }} className="mb-4">
             <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="login" data-testid="tab-login">Sign in</TabsTrigger>
               <TabsTrigger value="signup" data-testid="tab-signup">Create account</TabsTrigger>
+              <TabsTrigger value="login" data-testid="tab-login">Sign in</TabsTrigger>
             </TabsList>
           </Tabs>
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -167,11 +189,15 @@ function SignInScreen() {
               className="w-full"
               disabled={loading || !username.trim() || !password}
             >
-              {loading ? "Please wait..." : mode === "login" ? "Sign in" : "Create account"}
+              {loading ? "Please wait..." : mode === "login" ? "Sign in" : "Create free account"}
             </Button>
           </form>
         </CardContent>
       </Card>
+      </div>
+      <p className="fixed bottom-3 inset-x-0 text-center text-xs text-muted-foreground px-4">
+        For informational purposes only. Not investment advice.
+      </p>
     </div>
   );
 }
